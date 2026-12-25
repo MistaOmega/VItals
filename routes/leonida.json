@@ -1,0 +1,29 @@
+{
+  "name": "Leonida", "version": 1, "settle_seconds": 8,
+  "scenes": [
+    {"name": "Ocean Beach", "seconds": 25, "hour": 12, "weather": "am_clear", "keys": [
+      {"pos": [2250, 200, 45], "height": "ground", "look": {"at": [1850, 500, 10]}},
+      {"pos": [2200, 600, 35], "height": "ground", "look": {"at": [1800, 850, 12]}},
+      {"pos": [2180, 1000, 35], "height": "ground", "look": {"at": [1750, 1200, 12]}},
+      {"pos": [2150, 1400, 70], "height": "ground", "look": {"at": [1600, 1250, 0]}}]},
+    {"name": "Bayside in the rain", "seconds": 25, "hour": 23, "weather": "am_heavyshowera", "keys": [
+      {"pos": [-150, 500, 120], "height": "ground", "look": {"at": [-450, 850, 20]}, "fov": 55},
+      {"pos": [-200, 850, 90], "height": "ground", "look": {"at": [-500, 1000, 20]}, "fov": 55},
+      {"pos": [-250, 1200, 90], "height": "ground", "look": {"at": [-520, 900, 20]}, "fov": 55},
+      {"pos": [-450, 1450, 130], "height": "ground", "look": {"at": [-400, 900, 10]}, "fov": 55}]},
+    {"name": "Star Island at speed", "seconds": 20, "hour": 17, "minute": 30, "weather": "am_scattered_clouds", "keys": [
+      {"pos": [-300, 300, 60], "height": "ground", "look": {"at": [500, 250, 20]}, "fov": 60},
+      {"pos": [300, 230, 35], "height": "ground", "look": {"at": [900, 400, 15]}, "fov": 60},
+      {"pos": [900, 420, 40], "height": "ground", "look": {"at": [1500, 700, 15]}, "fov": 60},
+      {"pos": [1600, 760, 70], "height": "ground", "look": {"at": [2100, 1000, 10]}, "fov": 60}]},
+    {"name": "Key Lento at sunset", "seconds": 25, "hour": 19, "weather": "am_sunny", "keys": [
+      {"pos": [-1850, -5150, 50], "height": "ground", "look": {"at": [-2200, -5400, 5]}},
+      {"pos": [-2050, -5500, 35], "height": "ground", "look": {"at": [-2350, -5530, 5]}},
+      {"pos": [-2350, -5750, 35], "height": "ground", "look": {"at": [-2580, -5850, 5]}},
+      {"pos": [-2700, -6050, 60], "height": "ground", "look": {"at": [-2950, -6430, 5]}}]},
+    {"name": "Swamp at dawn", "seconds": 20, "hour": 6, "weather": "am_misty", "keys": [
+      {"pos": [-3600, 1200, 30], "height": "ground", "look": {"at": [-3850, 1430, 3]}},
+      {"pos": [-3800, 1400, 14], "height": "ground", "look": {"at": [-4050, 1650, 5]}},
+      {"pos": [-4000, 1650, 25], "height": "ground", "look": {"at": [-4250, 1950, 5]}}]}
+  ]
+}
