@@ -111,6 +111,7 @@ pub extern "C" fn nativeCall() -> *mut u64 {
             0x247EEB5028B53208 => set("weather held", a[0]),
             0x6D40C881B2E5A6F3 => set("clock stopped", a[0]),
             0x04D21127C5AD3A60 => set("hour", a[0]),
+            0xE51744387071BD00 => set("hud", a[0]),
             0x99BABF1DDA091077 => set("focus", 1),
             0x1B6C104179335083 => {
                 s.focus_cleared = Some(std::time::Instant::now());

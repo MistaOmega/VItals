@@ -27,6 +27,7 @@ mod id {
     pub const FREEZE_WEATHER: u64 = 0x247EEB5028B53208;
     pub const CLEAR_WEATHER: u64 = 0x9001C33C7F5C670E;
     pub const CLEAR_WEATHER_PERSIST: u64 = 0xECE1B51627A201A3;
+    pub const SET_HUD_ENABLED: u64 = 0xE51744387071BD00;
     pub const FRAME_COUNT: u64 = 0x030EFF3E882056A7;
     pub const GROUND_Z: u64 = 0x9CE61954D5D63565;
     pub const WATER_HEIGHT: u64 = 0x5D9D3FC0230C96F5;
@@ -137,6 +138,11 @@ impl Game<'_> {
         self.call(id::FREEZE_WEATHER, &[0]);
         self.call(id::CLEAR_WEATHER, &[]);
         self.call(id::CLEAR_WEATHER_PERSIST, &[]);
+    }
+
+    /// The game never turns it back on by itself.
+    pub fn show_hud(&self, on: bool) {
+        self.call(id::SET_HUD_ENABLED, &[on.into()]);
     }
 
     /// Leaves out frames made by frame generation.

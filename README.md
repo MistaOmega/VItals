@@ -32,7 +32,8 @@ You need GTA VI 1.0.2.1 running on a PC runtime, and
 2. Load your game and press F11. You can also pause, pick **VItals** and return to the game.
 
 The buttons on screen match what you use: keyboard, or the game's own gamepad icons. While VItals
-is open, the game gets no input except the pause button (that needs ViceHook 0.31 for a gamepad).
+is open, the game gets no input except the pause button (that needs ViceHook 0.31 for a gamepad),
+and its HUD is hidden, so that texts and calls don't cover the graphs.
 
 Results are in `%LOCALAPPDATA%\VItals\results`, shared by every runtime on the PC, so
 you can compare them.

@@ -256,6 +256,11 @@ mod sim {
         game.hook.get::<extern "C" fn()>("sim_resume")();
         game.run(0.4);
         game.expect_block = true;
+        assert_eq!(
+            game.hook.world("hud"),
+            0,
+            "the game's texts stay hidden while VItals is open"
+        );
 
         game.key(enter);
         game.run(0.5);
@@ -291,6 +296,7 @@ mod sim {
         game.expect_block = false;
         game.key(F11);
         assert!(!game.hook.sees("Past check-ups"));
+        assert_eq!(game.hook.world("hud"), 1, "the game's HUD comes back");
 
         // ViceHook can reload the mod while the game keeps presenting.
         unsafe { FreeLibrary(asi)? };

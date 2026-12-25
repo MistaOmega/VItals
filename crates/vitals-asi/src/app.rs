@@ -192,6 +192,7 @@ struct App<'a> {
     layer: i32,
     redraw: bool,
     icons_settled: bool,
+    hud_hidden: bool,
     ignore_input_until: u64,
 }
 
@@ -220,6 +221,7 @@ pub fn main(hook: &'static ViceHook) {
             input_guard::release();
             screen = Screen::Closed;
         }
+        app.hide_hud(!matches!(screen, Screen::Closed));
         hook.wait();
     }
 }
@@ -263,6 +265,8 @@ impl<'a> App<'a> {
             layer: 0,
             redraw: true,
             icons_settled: false,
+            // Left behind when the mod was reloaded with its menu open.
+            hud_hidden: hud_marker(&dir).exists(),
             ignore_input_until: 0,
             dir,
         }
@@ -270,6 +274,22 @@ impl<'a> App<'a> {
 
     fn flight_marker(&self) -> PathBuf {
         self.dir.join("flying")
+    }
+
+    /// Texts, calls and tips from the game would cover the graphs and get in the way of the menus.
+    fn hide_hud(&mut self, hide: bool) {
+        if self.hud_hidden == hide {
+            return;
+        }
+        self.hud_hidden = hide;
+        Game(self.hook).show_hud(!hide);
+        let marker = hud_marker(&self.dir);
+        if hide {
+            let _ = std::fs::create_dir_all(&self.dir);
+            let _ = std::fs::write(marker, "");
+        } else {
+            let _ = std::fs::remove_file(marker);
+        }
     }
 
     fn route(&self) -> Result<Route, String> {
@@ -731,6 +751,10 @@ fn older_run<'a>(runs: &'a [Run], run: &Run) -> Option<&'a Run> {
 fn this_runtime(ring: Option<&Ring>) -> vitals_core::run::Runtime {
     static KNOWN: std::sync::OnceLock<vitals_core::run::Runtime> = std::sync::OnceLock::new();
     KNOWN.get_or_init(|| system::runtime(ring)).clone()
+}
+
+fn hud_marker(dir: &std::path::Path) -> PathBuf {
+    dir.join("hud-hidden")
 }
 
 fn game_has_focus() -> bool {
