@@ -35,8 +35,21 @@ The buttons on screen match what you use: keyboard, or the game's own gamepad ic
 is open, the game gets no input except the pause button (that needs ViceHook 0.31 for a gamepad),
 and its HUD is hidden, so that texts and calls don't cover the graphs.
 
-Results are in `%LOCALAPPDATA%\VItals\results`, shared by every runtime on the PC, so
+On Windows, results are in `%LOCALAPPDATA%\VItals\results`, shared by every runtime on the PC, so
 you can compare them.
+
+### Linux
+
+Not tested yet. VItals is a Windows plugin, so it needs a runtime that uses Wine or Proton, and
+ViceHook installed in that prefix (its `install.sh` does that). It doesn't load in native Linux runtimes.
+
+Results stay inside the prefix, in `drive_c/users/<name>/AppData/Local/VItals/results`. With Proton,
+`<name>` is `steamuser`. Each prefix has its own, so runtimes in different prefixes don't see each
+other's results. To share them, start every runtime with the same folder:
+
+```
+VITALS_DIR='Z:\home\you\.local\share\VItals'
+```
 
 ## How it measures
 
@@ -58,8 +71,8 @@ Drawing the live graph takes a little time. For the most exact numbers, turn it 
 
 ## Routes
 
-`routes/leonida.json` is the built-in one. Put your own in `%LOCALAPPDATA%\VItals\routes`
-and name it in `settings.json`. A key's height can count from the ground; VItals measures
+`routes/leonida.json` is the built-in one. Put your own in the `routes` folder next to
+`results`, and name it in `settings.json`. A key's height can count from the ground; VItals measures
 those heights on the first run and keeps them.
 
 ## Build
