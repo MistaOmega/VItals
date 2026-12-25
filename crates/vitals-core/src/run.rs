@@ -172,6 +172,12 @@ impl SceneRun {
         }
     }
 
+    /// Frames that were joined or split wrongly show up as hitches that never happened.
+    pub fn miscounted(&self) -> bool {
+        self.game_fps
+            .is_some_and(|game| (self.stats.fps - game).abs() > game * 0.05)
+    }
+
     /// Every hitch but only the worst microstutters, because there can be hundreds. In order of time.
     pub fn marks(&self) -> Vec<Mark> {
         const MOST_MICROSTUTTERS: usize = 5;

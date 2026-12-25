@@ -657,6 +657,9 @@ impl<'a> App<'a> {
         if scenes.iter().any(|s| s.shown_fps().is_some()) {
             notes.push("Frame generation was on. The score counts only real frames.".into());
         }
+        if scenes.iter().any(SceneRun::miscounted) {
+            notes.push("VItals and the game counted different numbers of frames. Don't trust this score.".into());
+        }
         if scenes.iter().any(|s| s.variable_refresh) {
             notes.push("Your screen seems to use G-Sync or FreeSync, so VItals knows fewer exact screen times.".into());
         }
