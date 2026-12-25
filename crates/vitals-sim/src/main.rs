@@ -126,6 +126,10 @@ mod sim {
             let rain = self.hook.sees("Bayside in the rain") && self.hook.sees("s left");
             let wobble = (self.frame.wrapping_mul(2654435761) >> 7) % 100;
             let mut ms = self.pace + wobble as f32 * 0.02 + if rain { 4.0 } else { 0.0 };
+            if self.framegen {
+                // An uncapped game: some real frames take half as long as others.
+                ms = self.pace * (0.6 + wobble as f32 * 0.008);
+            }
             let mut misses = 0;
             if rain {
                 let since = self.measuring.get_or_insert_with(Instant::now);

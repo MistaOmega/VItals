@@ -26,6 +26,14 @@ pub struct Present {
 struct Pace {
     ms_per_frame: f32,
     presents_per_frame: f32,
+    /// Whether each real frame's presents went out close together.
+    in_bursts: bool,
+}
+
+/// Whether a present belongs to the same burst as the one before it. Even spacing with
+/// three presents per frame also passes, so this only means something if `in_bursts` holds.
+fn is_near(ms: f32, ms_per_frame: f32) -> bool {
+    ms < ms_per_frame * 0.35
 }
 
 /// The pace around one moment, because frame generation can switch on and off within a scene.
@@ -45,35 +53,58 @@ fn pace(presents: &[Present], counts: &[Count], at: f32) -> Option<Pace> {
         return None;
     }
     let presents_until = |at: f32| presents.partition_point(|p| p.at <= at);
-    let shown = presents_until(last.at) - presents_until(first.at);
+    let shown = &presents[presents_until(first.at)..presents_until(last.at)];
+    let ms_per_frame = seconds * 1000.0 / frames as f32;
+    let bursts = shown.iter().filter(|p| !is_near(p.ms, ms_per_frame)).count();
+    // The counter is read at uneven moments, so it can be a frame or two off.
+    let tolerance = (frames as f32 * 0.1).max(2.0);
     Some(Pace {
-        ms_per_frame: seconds * 1000.0 / frames as f32,
-        presents_per_frame: shown as f32 / frames as f32,
+        ms_per_frame,
+        presents_per_frame: shown.len() as f32 / frames as f32,
+        in_bursts: (bursts as f32 - frames as f32).abs() <= tolerance,
     })
 }
 
-/// Whether enough time has passed since the last real frame for this present to complete the
-/// next one. Half a present early still counts, because presents never land exactly on time.
-fn completes_frame(pace: &Pace, ms_since_last: f32) -> bool {
+/// The presents since the last real frame, up to and including this one.
+struct Group {
+    presents: u32,
+    ms: f32,
+}
+
+fn completes_frame(pace: &Pace, group: &Group, present: &Present) -> bool {
     const NO_GENERATION: f32 = 1.1;
-    let slack = 0.5 / pace.presents_per_frame.round().max(2.0);
-    pace.presents_per_frame < NO_GENERATION || ms_since_last >= pace.ms_per_frame * (1.0 - slack)
+    if pace.presents_per_frame < NO_GENERATION {
+        return true;
+    }
+    if pace.in_bursts {
+        // Timed from the start of each burst. How long the rest of a burst takes to go out
+        // varies by several ms, even at a steady frame rate.
+        return !is_near(present.ms, pace.ms_per_frame);
+    }
+    let expected = pace.presents_per_frame.round().max(2.0);
+    // Counting beats timing where it can: an uneven game makes real frames far shorter than the average.
+    if (pace.presents_per_frame - expected).abs() < 0.1 {
+        return group.presents as f32 >= expected;
+    }
+    // Half a present early still counts, because presents never land exactly on time.
+    group.ms >= pace.ms_per_frame * (1.0 - 0.5 / expected)
 }
 
 /// Returns the index of each present that completes a real frame. The presents
 /// between two of them belong to the later one.
 pub fn real_frames(presents: &[Present], counts: &[Count]) -> Vec<usize> {
-    let mut ms_since_last = 0.0;
+    let mut group = Group { presents: 0, ms: 0.0 };
     let mut found = Vec::with_capacity(presents.len());
     for (i, present) in presents.iter().enumerate() {
-        ms_since_last += present.ms;
+        group.presents += 1;
+        group.ms += present.ms;
         let complete = match present.generated {
             Some(generated) => !generated,
-            None => pace(presents, counts, present.at).is_none_or(|pace| completes_frame(&pace, ms_since_last)),
+            None => pace(presents, counts, present.at).is_none_or(|pace| completes_frame(&pace, &group, present)),
         };
         if complete {
             found.push(i);
-            ms_since_last = 0.0;
+            group = Group { presents: 0, ms: 0.0 };
         }
     }
     found
@@ -221,6 +252,39 @@ mod tests {
         let late = crate::stats::microstutters(&vec![33.3; real.len()], &screen);
         assert_eq!(late.len(), 1);
         assert!((late[0].1 - 7.0).abs() < 0.1);
+    }
+
+    /// Real frames of 13 to 46 ms, as in an uncapped game.
+    fn uneven() -> Vec<f32> {
+        (0..600u32)
+            .map(|n| 13.0 + (n.wrapping_mul(2654435761) >> 8) as f32 % 34.0)
+            .collect()
+    }
+
+    #[test]
+    fn a_short_frame_is_not_joined_to_the_next() {
+        let real = uneven();
+        let average = real.iter().sum::<f32>() / real.len() as f32;
+        let (p, c) = scene(real.iter().flat_map(|ms| [0.5, ms - 0.5]), average);
+        let t = times(&p, &c);
+        assert_eq!(t.len(), real.len());
+        assert!(t.iter().zip(&real).all(|(t, real)| (t - real).abs() < 0.1));
+    }
+
+    #[test]
+    fn a_slow_second_present_does_not_make_a_steady_game_uneven() {
+        let gaps = (0..400).flat_map(|n| if n % 4 == 0 { [5.5, 27.8] } else { [0.5, 32.8] });
+        let (p, c) = scene(gaps, 33.3);
+        assert!(times(&p, &c).iter().all(|t| (t - 33.3).abs() < 0.1));
+    }
+
+    #[test]
+    fn evenly_spaced_presents_of_uneven_frames_keep_the_count() {
+        let real = uneven();
+        let average = real.iter().sum::<f32>() / real.len() as f32;
+        let (p, c) = scene(real.iter().flat_map(|ms| [ms / 2.0; 2]), average);
+        let found = times(&p, &c).len();
+        assert!(found.abs_diff(real.len()) <= real.len() / 50, "{found}");
     }
 
     #[test]
