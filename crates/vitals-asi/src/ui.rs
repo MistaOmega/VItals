@@ -1,7 +1,7 @@
 //! Draws every screen, in the style of an ECG printout. Sizes are in 1/1080 of the window's
 //! height, so that everything looks the same at any resolution.
 
-use vitals_core::diagnosis::{Health, diagnose, playback};
+use vitals_core::diagnosis::{Health, diagnose, playback, suggestion};
 use vitals_core::run::Run;
 
 use crate::flight::{Moment, recent};
@@ -511,6 +511,9 @@ impl<'a> Ui<'a> {
         self.write(&diagnosis.headline, 70.0, 44.0, 68.0, colour, BOLD);
         self.write(&diagnosis.advice, 72.0, 122.0, 25.0, INK, PLAIN);
         self.write(&playback(run), 72.0, 152.0, 25.0, INK, PLAIN);
+        if let Some(suggestion) = suggestion(run) {
+            self.write(&suggestion, 72.0, 182.0, 25.0, INK, PLAIN);
+        }
     }
 
     fn facts(&self, run: &Run) {

@@ -1,6 +1,6 @@
 //! Makes `report.html`. It is one file that works offline, so that players can send it to others.
 
-use crate::diagnosis::{diagnose, playback};
+use crate::diagnosis::{diagnose, playback, suggestion};
 use crate::run::Run;
 
 const PAGE: &str = include_str!("report.html");
@@ -14,6 +14,7 @@ pub fn html(run: &Run, rival: Option<&Run>) -> String {
         "headline": d.headline,
         "advice": d.advice,
         "playback": playback(run),
+        "suggestion": suggestion(run),
         "causes": run.scenes.iter().map(|s| s.hitches.iter().map(|h| h.cause.words()).collect::<Vec<_>>()).collect::<Vec<_>>(),
     });
     // Routes can be shared, so a name in one must not be able to end the script and add its own.

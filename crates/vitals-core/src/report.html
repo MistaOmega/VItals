@@ -46,7 +46,7 @@ const topMs = Math.max(40, Math.min(120, run.overall.p99_ms * 2.2))
 function showVerdict() {
   place('headline', data.headline)
   place('advice', data.advice)
-  place('more', element('p', data.playback))
+  for (const text of [data.playback, data.suggestion]) if (text) place('more', element('p', text))
 }
 
 function showFacts() {

@@ -170,6 +170,35 @@ pub fn diagnose(run: &Run) -> Diagnosis {
     )
 }
 
+/// What to change next. `None` when nothing was measured.
+pub fn suggestion(run: &Run) -> Option<String> {
+    const USUAL_CAPS: [u32; 9] = [30, 40, 60, 72, 90, 120, 144, 165, 240];
+    let all = &run.overall;
+    if all.frames == 0 {
+        return None;
+    }
+    if all.cap().is_some() {
+        let place = if run.runtime.name.eq_ignore_ascii_case("vodka") {
+            " in Vodka's F10 menu"
+        } else {
+            ""
+        };
+        return Some(format!(
+            "To see how fast your PC can go, raise the frame rate cap{place} and run the check-up again."
+        ));
+    }
+    // Not the 1% low: a few hitches pull that down, and no cap prevents those.
+    let nearly_always = 1000.0 / all.p99_ms;
+    Some(
+        match USUAL_CAPS.into_iter().rev().find(|&cap| nearly_always >= cap as f32) {
+            Some(cap) => {
+                format!("Suggested frame rate cap: {cap} FPS. 99 of 100 frames are fast enough for that.")
+            }
+            None => "Suggested: a lower resolution or more upscaling, so that the game stays above 30 FPS.".into(),
+        },
+    )
+}
+
 /// Describes the microstutter, and says so when it couldn't all be seen.
 pub fn playback(run: &Run) -> String {
     let mut late: Vec<f32> = run
@@ -332,6 +361,34 @@ mod tests {
                 && said.ends_with("30 FPS doesn't divide evenly into your screen's 165 Hz."),
             "{said}"
         );
+    }
+
+    #[test]
+    fn suggests_a_cap_that_hitches_do_not_change() {
+        let suggest = |details| suggestion(&run(vec![("Beach", details)]));
+        let mut fast = uneven(3000);
+        (0..60).for_each(|i| fast[i * 50].ms = 15.0);
+        [100, 900, 1700].into_iter().for_each(|i| fast[i].ms = 400.0);
+        assert!(suggest(fast).unwrap().starts_with("Suggested frame rate cap: 60 FPS."));
+        assert!(
+            suggest(vec![
+                Detail {
+                    ms: 33.333,
+                    ..Default::default()
+                };
+                900
+            ])
+            .unwrap()
+            .contains("raise the frame rate cap")
+        );
+        let slow = (0..900)
+            .map(|i| Detail {
+                ms: 38.0 + (i % 5) as f32,
+                ..Default::default()
+            })
+            .collect();
+        assert!(suggest(slow).unwrap().contains("lower resolution"));
+        assert_eq!(suggestion(&run(vec![])), None);
     }
 
     #[test]
