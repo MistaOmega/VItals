@@ -7,7 +7,7 @@ flight over Leonida, and get a diagnosis in plain words.
 
 - **A live heartbeat.** Your frame times run across the bottom of the screen like an ECG. A flat line is smooth, a spike is a hitch.
 - **A diagnosis in plain words.** "Healthy, but it skips a beat in Bayside in the rain."
-- **A suggested frame rate cap.** Run without a cap, and VItals suggests one that 99 of 100 frames are fast enough for.
+- **A suggested frame rate cap.** Run without a cap, and VItals suggests the highest one your PC can keep up.
 - **Microstutter, explained.** How often frames were late, by how much, and why when VItals knows.
 - **Replay a hitch.** Select a red circle or a microstutter mark, and the camera flies past that moment again.
 - **Compare runs.** An earlier run, or another runtime's, is drawn as a pencil line behind yours.

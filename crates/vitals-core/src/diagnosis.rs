@@ -170,6 +170,23 @@ pub fn diagnose(run: &Run) -> Diagnosis {
     )
 }
 
+/// Whether the game could keep up with this cap. Judging frames one by one would be too strict:
+/// at a cap, the time that a quick frame leaves over makes up for the slow one after it.
+fn can_hold(run: &Run, cap: u32) -> bool {
+    const MOST_LATE: f32 = 0.1;
+    let slot = 1000.0 / cap as f32;
+    let mut late_frames = 0;
+    for scene in &run.scenes {
+        let mut behind = 0.0_f32;
+        for ms in &scene.frames {
+            // A limiter doesn't rush to win back a long freeze.
+            behind = (behind + ms - slot).clamp(0.0, slot);
+            late_frames += usize::from(behind > slot * 0.5);
+        }
+    }
+    late_frames as f32 <= run.overall.frames as f32 * MOST_LATE
+}
+
 /// What to change next. `None` when nothing was measured.
 pub fn suggestion(run: &Run) -> Option<String> {
     const USUAL_CAPS: [u32; 9] = [30, 40, 60, 72, 90, 120, 144, 165, 240];
@@ -187,16 +204,12 @@ pub fn suggestion(run: &Run) -> Option<String> {
             "To see how fast your PC can go, raise the frame rate cap{place} and run the check-up again."
         ));
     }
-    // Not the 1% low: a few hitches pull that down, and no cap prevents those.
-    let nearly_always = 1000.0 / all.p99_ms;
-    Some(
-        match USUAL_CAPS.into_iter().rev().find(|&cap| nearly_always >= cap as f32) {
-            Some(cap) => {
-                format!("Suggested frame rate cap: {cap} FPS. 99 of 100 frames are fast enough for that.")
-            }
-            None => "Suggested: a lower resolution or more upscaling, so that the game stays above 30 FPS.".into(),
-        },
-    )
+    Some(match USUAL_CAPS.into_iter().rev().find(|&cap| can_hold(run, cap)) {
+        Some(cap) => {
+            format!("Suggested frame rate cap: {cap} FPS. Your PC can keep that up, and the pace gets steadier.")
+        }
+        None => "Suggested: a lower resolution or more upscaling, so that the game stays above 30 FPS.".into(),
+    })
 }
 
 /// Describes the microstutter, and says so when it couldn't all be seen.
@@ -367,9 +380,16 @@ mod tests {
     fn suggests_a_cap_that_hitches_do_not_change() {
         let suggest = |details| suggestion(&run(vec![("Beach", details)]));
         let mut fast = uneven(3000);
-        (0..60).for_each(|i| fast[i * 50].ms = 15.0);
+        assert!(suggest(fast.clone()).unwrap().contains("cap: 90 FPS."));
         [100, 900, 1700].into_iter().for_each(|i| fast[i].ms = 400.0);
-        assert!(suggest(fast).unwrap().starts_with("Suggested frame rate cap: 60 FPS."));
+        assert!(suggest(fast).unwrap().contains("cap: 90 FPS."));
+        let swinging = (0..900)
+            .map(|i| Detail {
+                ms: [18.0, 40.0, 20.0, 28.0][i % 4],
+                ..Default::default()
+            })
+            .collect();
+        assert!(suggest(swinging).unwrap().contains("cap: 30 FPS."));
         assert!(
             suggest(vec![
                 Detail {
