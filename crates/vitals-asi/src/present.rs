@@ -10,11 +10,15 @@ use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use vitals_host::{Frame, Ring, frequency, now};
-use windows::Win32::Foundation::HMODULE;
+use windows::Win32::Foundation::{HMODULE, HWND};
 use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_HARDWARE;
 use windows::Win32::Graphics::Direct3D11::{D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_SDK_VERSION, D3D11CreateDevice};
 use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_SAMPLE_DESC};
 use windows::Win32::Graphics::Dxgi::*;
+use windows::Win32::Graphics::Gdi::{
+    DEVMODEW, ENUM_CURRENT_SETTINGS, EnumDisplaySettingsW, GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFOEXW,
+    MonitorFromWindow,
+};
 use windows::Win32::System::LibraryLoader::{
     GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_PIN, GetModuleHandleExW,
 };
@@ -39,6 +43,7 @@ static GAME_CHAIN: AtomicUsize = AtomicUsize::new(0);
 static GAME_LAST_SEEN: AtomicU64 = AtomicU64::new(0);
 static GAME_PRESENTS: AtomicU32 = AtomicU32::new(0);
 static GAME_SIZE: AtomicU64 = AtomicU64::new(0);
+static GAME_WINDOW: AtomicUsize = AtomicUsize::new(0);
 
 thread_local!(static IN_PRESENT: Cell<bool> = const { Cell::new(false) });
 
@@ -89,6 +94,25 @@ pub fn size() -> (u32, u32) {
     ((size >> 32) as u32, size as u32)
 }
 
+/// The refresh rate that the game's monitor is set to.
+pub fn monitor_hz() -> Option<f32> {
+    let window = HWND(GAME_WINDOW.load(Relaxed) as *mut c_void);
+    let mut monitor = MONITORINFOEXW::default();
+    monitor.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
+    let mut mode = DEVMODEW {
+        dmSize: size_of::<DEVMODEW>() as u16,
+        ..Default::default()
+    };
+    // SAFETY: both structs are live locals that carry their size, and any window handle is allowed.
+    let known = unsafe {
+        let handle = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
+        GetMonitorInfoW(handle, (&raw mut monitor).cast()).as_bool()
+            && EnumDisplaySettingsW(PCWSTR(monitor.szDevice.as_ptr()), ENUM_CURRENT_SETTINGS, &mut mode).as_bool()
+    };
+    // Windows uses 0 and 1 for "the default", which says nothing.
+    (known && mode.dmDisplayFrequency > 1).then_some(mode.dmDisplayFrequency as f32)
+}
+
 /// Overlays present too, and their frames must not count.
 fn is_game(chain: *mut c_void, at: u64) -> bool {
     let main = GAME_CHAIN.load(Relaxed);
@@ -116,6 +140,7 @@ fn is_game(chain: *mut c_void, at: u64) -> bool {
         u64::from(desc.BufferDesc.Width) << 32 | u64::from(desc.BufferDesc.Height),
         Relaxed,
     );
+    GAME_WINDOW.store(desc.OutputWindow.0 as usize, Relaxed);
     GAME_CHAIN.store(chain as usize, Relaxed);
     GAME_LAST_SEEN.store(at, Relaxed);
     true

@@ -63,6 +63,9 @@ pub struct SceneRun {
     pub camera_held: usize,
     /// The screen's refresh rate, when Windows gave enough to work it out.
     pub refresh_hz: Option<f32>,
+    /// The screen refreshed when frames arrived, as with G-Sync or FreeSync.
+    #[serde(default)]
+    pub variable_refresh: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -165,6 +168,7 @@ impl SceneRun {
             on_screen,
             camera_held,
             refresh_hz: None,
+            variable_refresh: false,
         }
     }
 

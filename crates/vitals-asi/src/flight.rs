@@ -220,9 +220,25 @@ pub struct ScreenTimes {
     /// The median of `recent_refreshes`, because single readings can be far off.
     ticks_per_refresh: f64,
     recent_refreshes: VecDeque<f64>,
+    /// What the monitor is set to, to compare with what is measured.
+    monitor_hz: Option<f32>,
 }
 
 impl ScreenTimes {
+    fn new(monitor_hz: Option<f32>) -> Self {
+        Self {
+            monitor_hz,
+            ..Default::default()
+        }
+    }
+
+    /// With G-Sync or FreeSync the screen refreshes when a frame arrives, so it runs slower than
+    /// its setting and refreshes aren't evenly spaced.
+    fn refresh_varies(&self) -> bool {
+        let slower = |(measured, set): (f32, f32)| measured < set * 0.97;
+        self.hz().zip(self.monitor_hz).is_some_and(slower)
+    }
+
     pub fn read(&mut self) {
         present::take_screen_reports().into_iter().for_each(|s| self.add(s));
     }
@@ -247,7 +263,8 @@ impl ScreenTimes {
         }
         self.last_refresh = Some((s.latest_refresh, s.latest_time));
         let ago = s.latest_refresh.wrapping_sub(s.refresh);
-        let can_count_back = ago < 100 && self.ticks_per_refresh > 0.0;
+        // Counting back from a later refresh only works when they are evenly spaced.
+        let can_count_back = ago < 100 && self.ticks_per_refresh > 0.0 && !self.refresh_varies();
         if ago == 0 || can_count_back {
             self.times.entry(s.present).or_insert(
                 s.latest_time
@@ -386,7 +403,8 @@ pub fn fly(
     game.aim(&flight.camera, &path.view(0.0));
     game.show(&flight.camera);
 
-    let (mut frames, mut runtime_frames, mut screens) = (Vec::new(), Vec::new(), ScreenTimes::default());
+    let (mut frames, mut runtime_frames, mut screens) =
+        (Vec::new(), Vec::new(), ScreenTimes::new(present::monitor_hz()));
     let begun = now();
     while seconds(now() - begun) < settle {
         game.aim(&flight.camera, &path.view(0.0));
@@ -458,7 +476,8 @@ pub fn fly(
         return End::NoFrames;
     }
     let mut run = SceneRun::new(&scene.name, &mut details, &counts);
-    run.refresh_hz = screens.hz();
+    run.variable_refresh = screens.refresh_varies();
+    run.refresh_hz = screens.hz().filter(|_| !run.variable_refresh);
     End::Done(run, details)
 }
 
@@ -489,6 +508,32 @@ mod tests {
         };
         assert!(of(1).unwrap().abs() < 1e-4 && (of(2).unwrap() - 0.02).abs() < 1e-3);
         assert_eq!((of(3), of(0)), (None, None));
+    }
+
+    #[test]
+    fn times_are_not_worked_out_when_the_refresh_rate_varies() {
+        let sixtieth = frequency() / 60;
+        let mut s = ScreenTimes::new(Some(165.0));
+        let seen = |present, refresh, latest_refresh| present::ScreenReport {
+            present,
+            refresh,
+            latest_refresh,
+            latest_time: u64::from(latest_refresh) * sixtieth,
+        };
+        (1..20).for_each(|n| s.add(seen(n, n, n)));
+        assert!(s.refresh_varies());
+        s.add(seen(20, 20, 21));
+        let known = |id| {
+            s.shown_at(
+                &Frame {
+                    id,
+                    ..Default::default()
+                },
+                0,
+            )
+            .is_some()
+        };
+        assert_eq!((known(19), known(20)), (true, false));
     }
 
     #[test]
