@@ -1,6 +1,6 @@
 # VItals
 
-**A check-up for your PC, inside GTA VI.** Pick VItals in the pause menu, watch a
+**A benchmark mod for GTA VI: a check-up for your PC, inside the game.** Pick VItals in the pause menu, watch a
 flight over Leonida, and get a diagnosis in plain words.
 
 ![The results](docs/results.png)
@@ -26,7 +26,7 @@ from a community map and still need tuning.
 
 You need GTA VI 1.0.2.1 running on a PC runtime, and
 [ViceHook](https://github.com/0x000NULL/vicehook) 0.28.1 or newer
-(0.21 works without the pause menu entry). No trainer is needed.
+(0.21 works without the pause menu entry).
 
 1. Put `VItals.asi` in the `mods` folder, next to `ViceHook.dll`.
 2. Load your game and press F11. You can also pause, pick **VItals** and return to the game.
