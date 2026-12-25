@@ -2,6 +2,7 @@
 //! version leads to a message instead of a plugin that won't load.
 
 use std::ffi::{CString, c_char, c_void};
+use std::sync::atomic::{AtomicUsize, Ordering::*};
 
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows::core::{PCSTR, w};
@@ -62,10 +63,14 @@ exports! {
         layerDraw: (i32, f32, f32);
         pauseRowAdd: (*const c_char, *const c_char, RowHandler, *mut c_void) -> i32;
         gameState: (*mut u32) -> u32;
+        holdGamePad: (*mut c_void, *const c_char, u32) -> i32;
     }
 }
 
 pub struct ViceHook(Exports);
+
+/// ViceHook wants to know which plugin holds the pad.
+static MODULE: AtomicUsize = AtomicUsize::new(0);
 
 /// ViceHook's `VhAtlasPlace`, field for field. In pixels.
 #[repr(C)]
@@ -108,6 +113,7 @@ impl ViceHook {
     }
 
     pub fn register(&self, module: *mut c_void, main: extern "C" fn()) {
+        MODULE.store(module as usize, Release);
         unsafe { (self.0.scriptRegister)(module, main) }
     }
 
@@ -147,7 +153,13 @@ impl ViceHook {
         const KEYBOARD: u32 = 1;
         const PAD_DIRECTIONS_A_AND_B: u32 = 2;
         const MOUSE: u32 = 8;
+        const ALL_BUTTONS_BUT_START: u32 = 0xF3EF;
+        const TRIGGERS_AND_STICKS: u32 = 0xF0000;
         unsafe { (self.0.blockGameInput)(KEYBOARD | PAD_DIRECTIONS_A_AND_B | MOUSE) }
+        if let Some(hold) = self.0.holdGamePad {
+            let module = MODULE.load(Acquire) as *mut c_void;
+            unsafe { hold(module, c"VItals".as_ptr(), ALL_BUTTONS_BUT_START | TRIGGERS_AND_STICKS) };
+        }
     }
 
     pub fn notify(&self, message: &str) {

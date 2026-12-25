@@ -102,6 +102,7 @@ mod sim {
         frame: u64,
         measuring: Option<Instant>,
         most_draws: usize,
+        expect_block: bool,
     }
 
     impl Game {
@@ -143,6 +144,8 @@ mod sim {
             let start = vitals_host::now();
             let result = unsafe { self.chain.Present(0, DXGI_PRESENT(0)) };
             assert_eq!(result.0, 0, "Present: {result:?}");
+            let blocked = self.hook.get::<extern "C" fn() -> bool>("sim_take_block")();
+            assert!(blocked || !self.expect_block, "the game got the player's input");
             if self.host {
                 vitals_host::frame(&Frame {
                     begin: start,
@@ -219,6 +222,7 @@ mod sim {
             frame: 0,
             measuring: None,
             most_draws: 0,
+            expect_block: false,
         };
         let shot = |game: &Game, what: &str| game.hook.save(format!("{out}/{name}-{what}.html"));
         const F11: u32 = 0x7A;
@@ -242,6 +246,16 @@ mod sim {
         game.hook.get::<extern "C" fn()>("sim_resume")();
         game.run(0.4);
         assert!(game.hook.sees("Start check-up"), "the pause menu entry opens VItals");
+
+        game.hook.get::<extern "C" fn()>("sim_pause_row")();
+        game.run(0.6);
+        game.hook.get::<extern "C" fn() -> bool>("sim_take_block")();
+        game.run(0.2);
+        let blocked = game.hook.get::<extern "C" fn() -> bool>("sim_take_block")();
+        assert!(!blocked, "the pause menu works while VItals is open behind it");
+        game.hook.get::<extern "C" fn()>("sim_resume")();
+        game.run(0.4);
+        game.expect_block = true;
 
         game.key(enter);
         game.run(0.5);
@@ -274,6 +288,7 @@ mod sim {
         shot(&game, "7-menu");
         [down, down, down, enter].iter().for_each(|&k| game.key(k));
         shot(&game, "8-history");
+        game.expect_block = false;
         game.key(F11);
         assert!(!game.hook.sees("Past check-ups"));
 

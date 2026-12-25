@@ -40,6 +40,7 @@ static MAIN: AtomicUsize = AtomicUsize::new(0);
 static HOST: AtomicUsize = AtomicUsize::new(0);
 static SCRIPT: AtomicUsize = AtomicUsize::new(0);
 static KEYS: AtomicUsize = AtomicUsize::new(0);
+static INPUT_BLOCKED: AtomicBool = AtomicBool::new(false);
 static ROW: AtomicUsize = AtomicUsize::new(0);
 static mut RESULT: [u64; 16] = [0; 16];
 
@@ -139,7 +140,14 @@ pub extern "C" fn keyboardHandlerUnregister(_: usize) {
     KEYS.store(0, Release);
 }
 #[unsafe(no_mangle)]
-pub extern "C" fn blockGameInput(_: u32) {}
+pub extern "C" fn blockGameInput(_: u32) {
+    INPUT_BLOCKED.store(true, Release);
+}
+/// Whether input was blocked since the last call. The real block lasts one frame too.
+#[unsafe(no_mangle)]
+pub extern "C" fn sim_take_block() -> bool {
+    INPUT_BLOCKED.swap(false, AcqRel)
+}
 #[unsafe(no_mangle)]
 pub extern "C" fn drawRect(x: f32, y: f32, w: f32, h: f32, c: u32) {
     draw(Draw::Rect([x, y, w, h], c));

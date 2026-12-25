@@ -131,6 +131,7 @@ fn timed(chain: *mut c_void, flags: u32, call: impl FnOnce() -> HRESULT) -> HRES
     if !nested {
         IN_PRESENT.set(false);
         if result.0 == 0 && flags & DXGI_PRESENT_TEST == 0 && is_game(chain, begin) {
+            crate::input_guard::presented();
             ring().push(&Frame {
                 begin,
                 end,

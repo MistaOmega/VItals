@@ -16,7 +16,7 @@ use crate::flight::{End, Flight, FrameReader, Glide, Moment, fly, frames_made, r
 use crate::game::Game;
 use crate::ui::Ui;
 use crate::vicehook::ViceHook;
-use crate::{present, system};
+use crate::{input_guard, present, system};
 
 const BUILT_IN_ROUTE: &str = include_str!("../../../routes/leonida.json");
 const VICEHOOK_TOO_OLD: &str = "VItals needs ViceHook 0.28.1 or newer. Update ViceHook, then restart the game.";
@@ -217,6 +217,7 @@ pub fn main(hook: &'static ViceHook) {
         if catch_unwind(AssertUnwindSafe(|| app.step(&mut screen))).is_err() {
             hook.log("something went wrong, so the check-up was stopped");
             hook.notify("VItals ran into a problem and stopped the check-up. See ViceHook.log for details.");
+            input_guard::release();
             screen = Screen::Closed;
         }
         hook.wait();
@@ -406,7 +407,7 @@ impl<'a> App<'a> {
             return;
         }
 
-        self.hook.block_input();
+        input_guard::hold(self.hook);
         let device_changed = self.follow_input_device();
         self.redraw |= input.is_some() || device_changed;
         let next = match screen {
@@ -422,6 +423,9 @@ impl<'a> App<'a> {
             } => self.results(input, run, scene, mark, details),
         };
         if let Some(next) = next {
+            if matches!(next, Screen::Closed) {
+                input_guard::release();
+            }
             *screen = next;
         }
     }
@@ -512,7 +516,7 @@ impl<'a> App<'a> {
     }
 
     fn keep_going(&self) -> bool {
-        self.hook.block_input();
+        input_guard::hold(self.hook);
         !matches!(next_input(), Some(Input::Open | Input::Back))
     }
 

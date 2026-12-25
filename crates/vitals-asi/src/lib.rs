@@ -5,6 +5,7 @@
 mod app;
 mod flight;
 mod game;
+mod input_guard;
 pub mod present;
 mod system;
 mod ui;

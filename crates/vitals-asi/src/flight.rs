@@ -8,7 +8,7 @@ use vitals_core::run::{Detail, SceneRun};
 use vitals_host::{Frame, Kind, Ring, frequency, now};
 
 use crate::game::{Camera, Entity, Game};
-use crate::present;
+use crate::{input_guard, present};
 
 pub fn seconds(ticks: u64) -> f32 {
     (ticks as f64 / frequency() as f64) as f32
@@ -108,7 +108,7 @@ fn wait_for_ground(game: &Game, home: Option<Vec3>) {
         if let Some(home) = home {
             game.load_ground(home);
         }
-        game.0.block_input();
+        input_guard::hold(game.0);
         game.0.wait();
     }
 }
