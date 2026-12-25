@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VItals check-up</title>
+<style>
+:root{--paper:#f8dfe3;--grid:#efb9c5;--line:#dd8fa3;--ink:#1c2150;--pencil:#8a7fa3;--pen:#c4143a}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:400 16px/1.5 Bahnschrift,"DIN Alternate","Segoe UI",sans-serif;font-stretch:87%}
+main{max-width:1240px;margin:0 auto;padding:40px 28px 64px}
+h1{font-size:clamp(30px,5vw,58px);line-height:1.05;font-weight:700;font-stretch:75%;margin:0 0 10px;max-width:22ch;text-wrap:balance}
+.advice{font-size:19px;max-width:62ch;margin:0 0 8px}
+.more{margin:0 0 28px}.more p{margin:0 0 4px}
+.facts{display:flex;flex-wrap:wrap;gap:6px 34px;margin:0 0 30px;padding:0}
+.facts div{display:flex;gap:8px;align-items:baseline}
+.facts dt{order:2}.facts dd{margin:0;font-size:28px;font-weight:700;font-stretch:75%;font-variant-numeric:tabular-nums}
+section{display:grid;grid-template-columns:190px 1fr;gap:18px;align-items:center;border-top:2px solid var(--line);padding:12px 0}
+h2{font-size:21px;line-height:1.15;margin:0 0 4px;font-stretch:75%}
+section p{margin:0;font-variant-numeric:tabular-nums}
+canvas{width:100%;height:132px;display:block;cursor:crosshair}
+.tip{min-height:26px;color:var(--pen);font-variant-numeric:tabular-nums}
+.about{border-top:2px solid var(--line);padding-top:16px;margin-top:4px}
+@media(max-width:760px){section{grid-template-columns:1fr;gap:6px}main{padding:24px 16px}}
+</style>
+<main>
+<h1 id="headline"></h1><p class="advice" id="advice"></p><div class="more" id="more"></div><dl class="facts" id="facts"></dl>
+<div id="scenes"></div><p class="tip" id="tip" aria-live="polite"></p><div class="about" id="about"></div>
+</main>
+<script>
+const data = /*DATA*/null
+const {run, rival: older} = data
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+const whole = value => value.toFixed(0)
+const plural = (count, word) => count === 1 ? word : word + 's'
+
+function element(tag, text) {
+  const e = document.createElement(tag)
+  if (text != null) e.textContent = text
+  return e
+}
+const place = (id, ...children) => document.getElementById(id).append(...children)
+
+// The same limits as in the game, so that both graphs look alike.
+const topMs = Math.max(40, Math.min(120, run.overall.p99_ms * 2.2))
+
+function showVerdict() {
+  place('headline', data.headline)
+  place('advice', data.advice)
+  place('more', element('p', data.playback))
+}
+
+function showFacts() {
+  const all = run.overall
+  const microstutters = run.scenes.reduce((sum, scene) => sum + scene.microstutters.length, 0)
+  const facts = [
+    [whole(all.fps), data.shown ? 'Real FPS' : 'Average FPS'],
+    data.shown && [whole(data.shown), 'FPS with frame generation'],
+    [whole(all.low_1), '1% low FPS'],
+    [whole(all.low_01), '0.1% low FPS'],
+    [all.hitches, all.hitches === 1 ? 'Hitch' : 'Hitches'],
+    [microstutters, plural(microstutters, 'Microstutter')],
+    [all.worst_ms.toFixed(1) + ' ms', 'Slowest frame'],
+  ]
+  for (const [value, label] of facts.filter(Boolean)) {
+    const fact = element('div')
+    fact.append(element('dt', label), element('dd', value))
+    place('facts', fact)
+  }
+}
+
+/** Draws one scene. Sizes are in CSS pixels, whatever the screen's scale. */
+function drawGraph(canvas, scene, olderScene) {
+  const width = canvas.clientWidth, height = canvas.clientHeight
+  const scale = devicePixelRatio || 1
+  canvas.width = width * scale
+  canvas.height = height * scale
+  const g = canvas.getContext('2d')
+  g.scale(scale, scale)
+  const xOf = seconds => seconds / scene.stats.seconds * width
+  const yOf = ms => height - Math.min(ms / topMs, 1) * height * .94 - 2
+
+  const line = (points, colour, thickness) => {
+    g.beginPath()
+    points.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y))
+    g.strokeStyle = colour
+    g.lineWidth = thickness
+    g.lineJoin = 'round'
+    g.stroke()
+  }
+  const trace = (frames, colour, thickness) => {
+    let elapsed = 0
+    line(frames.map(ms => [xOf(elapsed += ms / 1000), yOf(ms)]), colour, thickness)
+  }
+  const fpsLines = [60, 30].map(fps => [fps, yOf(1000 / fps)])
+
+  for (let second = 0; second <= scene.stats.seconds; second++) {
+    line([[xOf(second), 0], [xOf(second), height]], css('--grid'), 1)
+  }
+  for (const [, y] of fpsLines) line([[0, y], [width, y]], css('--line'), 1)
+  if (olderScene) trace(olderScene.frames, css('--pencil'), 1)
+  trace(scene.frames, css('--ink'), 1.6)
+
+  g.font = '12px Bahnschrift, sans-serif'
+  for (const [fps, y] of fpsLines) {
+    // A paper edge keeps the label readable where the graph runs behind it.
+    g.lineWidth = 4
+    g.strokeStyle = css('--paper')
+    g.strokeText(fps + ' FPS', 4, y - 4)
+    g.fillStyle = css('--ink')
+    g.fillText(fps + ' FPS', 4, y - 4)
+  }
+
+  g.fillStyle = css('--pen')
+  for (const late of scene.microstutters) g.fillRect(xOf(late.at) - 1, height - 8, 2, 8)
+  circleHitches(g, scene.hitches, xOf, yOf)
+}
+
+/** Worst first, so that a small hitch never hides a bad one next to it. */
+function circleHitches(g, hitches, xOf, yOf) {
+  const circled = []
+  g.strokeStyle = css('--pen')
+  g.lineWidth = 2
+  for (const hitch of [...hitches].sort((a, b) => b.ms - a.ms)) {
+    const x = xOf(hitch.at)
+    if (circled.some(other => Math.abs(other - x) < 24)) continue
+    circled.push(x)
+    g.beginPath()
+    g.ellipse(x, yOf(hitch.ms) + 6, 9, 12, 0, 0, 7)
+    g.stroke()
+  }
+}
+
+function describeMoment(scene, causes, at) {
+  // A hitch is only a few pixels wide, so being close to one is enough.
+  const near = scene.stats.seconds * .012
+  const n = scene.hitches.findIndex(hitch => Math.abs(hitch.at - at) < near)
+  if (n >= 0) {
+    const hitch = scene.hitches[n]
+    return `${scene.name}, ${hitch.at.toFixed(1)} s: ${hitch.ms.toFixed(1)} ms, ${causes[n]}`
+  }
+  let elapsed = 0
+  const ms = scene.frames.find(ms => (elapsed += ms / 1000) >= at) ?? scene.frames.at(-1)
+  return `${scene.name}, ${at.toFixed(1)} s: ${ms.toFixed(1)} ms`
+}
+
+function showScene(scene, i) {
+  const olderScene = older?.scenes[i]
+  const words = element('div'), canvas = element('canvas'), section = element('section')
+  words.append(element('h2', scene.name))
+  words.append(element('p', `${whole(scene.stats.fps)} FPS, 1% low ${whole(scene.stats.low_1)}`))
+  if (scene.presents > scene.stats.frames * 1.1) {
+    words.append(element('p', `${whole(scene.presents / scene.stats.seconds)} FPS with frame generation`))
+  }
+  if (olderScene) {
+    words.append(element('p', `${whole(olderScene.stats.fps)} FPS on ${older.runtime.name} ${older.runtime.version}`))
+  }
+  section.append(words, canvas)
+  place('scenes', section)
+  canvas.addEventListener('pointermove', event => {
+    const at = event.offsetX / canvas.clientWidth * scene.stats.seconds
+    document.getElementById('tip').textContent = describeMoment(scene, data.causes[i], at)
+  })
+  const draw = () => drawGraph(canvas, scene, olderScene)
+  addEventListener('resize', draw)
+  draw()
+}
+
+function showAbout() {
+  const {runtime, system} = run
+  const timedBy = run.timing === 'runtime' ? 'the runtime' : 'VItals'
+  const lines = [
+    `${runtime.name} ${runtime.version} (build ${runtime.build}) at ${system.width} x ${system.height}. ${system.gpu}, ${system.cpu}.`,
+    `Route ${run.route} (${run.route_hash}). Frames timed by ${timedBy}. VItals ${run.vitals}, check-up ${run.id}.`,
+    ...run.notes,
+  ]
+  if (older) lines.push(`The pencil line is ${older.runtime.name} ${older.runtime.version}, check-up ${older.id}.`)
+  place('about', ...lines.map(line => element('p', line)))
+}
+
+showVerdict()
+showFacts()
+run.scenes.forEach(showScene)
+showAbout()
+</script>
+</html>

@@ -2,6 +2,7 @@
 
 pub mod diagnosis;
 pub mod real;
+pub mod report;
 pub mod route;
 pub mod run;
 pub mod stats;
